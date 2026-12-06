@@ -20,10 +20,12 @@ yang dipakai bersama pasangan.
 | `npm run build`     | Build produksi ke `dist/`       |
 | `npm run preview`   | Pratinjau hasil build           |
 | `npm run typecheck` | `astro check` (tipe + diagnostik)|
+| `npm run test`      | Vitest (unit test logika di `src/lib/`) |
 | `npm run lint`      | ESLint                          |
 | `npm run format`    | Prettier untuk ts/tsx/astro     |
 
-Sebelum menutup tugas: `npm run typecheck` dan `npm run build` harus lolos.
+Sebelum menutup tugas: `npm run typecheck`, `npm run test`, dan `npm run build`
+harus lolos.
 
 ## Struktur
 
