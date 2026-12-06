@@ -55,7 +55,7 @@ jadi fokus (font mono + `tabular-nums`), warna hanya untuk makna.
 
 Baca `docs/DATA-MODEL.md` sebelum menyentuh data atau backend. Ringkasnya: semua
 tabel terikat `household_id`, uang integer rupiah, soft delete, transfer bukan
-income/expense, dan saldo dihitung dari transaksi.
+income/expense, dan saldo dihitung dari opening balance + transaksi.
 
 ## Aturan wajib
 
