@@ -37,6 +37,8 @@ src/
     utils.ts        # cn()
   styles/
     global.css      # token tema (@theme inline, :root, .dark)
+docs/
+  DATA-MODEL.md     # rancangan entitas dan aturan data (belum ada kode DB)
 DESIGN.md           # sumber kebenaran desain + token
 components.json     # konfigurasi shadcn
 astro.config.mjs
@@ -48,6 +50,12 @@ Tambah komponen shadcn dengan `npx shadcn@latest add <nama>`, bukan menulis ulan
 
 Baca `DESIGN.md` sebelum menyentuh tampilan. Ringkasnya: mobile-first, angka uang
 jadi fokus (font mono + `tabular-nums`), warna hanya untuk makna.
+
+## Data
+
+Baca `docs/DATA-MODEL.md` sebelum menyentuh data atau backend. Ringkasnya: semua
+tabel terikat `household_id`, uang integer rupiah, soft delete, transfer bukan
+income/expense, dan saldo dihitung dari transaksi.
 
 ## Aturan wajib
 
