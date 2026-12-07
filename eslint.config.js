@@ -3,6 +3,7 @@ import globals from "globals"
 import reactHooks from "eslint-plugin-react-hooks"
 import reactRefresh from "eslint-plugin-react-refresh"
 import tseslint from "typescript-eslint"
+import firebaseRulesPlugin from "@firebase/eslint-plugin-security-rules"
 import { defineConfig, globalIgnores } from "eslint/config"
 
 export default defineConfig([
@@ -22,4 +23,5 @@ export default defineConfig([
       "react-refresh/only-export-components": "off",
     },
   },
+  firebaseRulesPlugin.configs["flat/recommended"],
 ])

@@ -1,0 +1,529 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: default-deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Global Hardened Primitives
+    // -------------------------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwnerUid(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isHouseholdMember(householdId) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/households/$(householdId)/access/$(request.auth.uid))
+        && get(/databases/$(database)/documents/households/$(householdId)/access/$(request.auth.uid)).data.active == true
+        && get(/databases/$(database)/documents/households/$(householdId)/access/$(request.auth.uid)).data.household_id == householdId;
+    }
+
+    function isHouseholdOwner(householdId) {
+      return isHouseholdMember(householdId)
+        && get(/databases/$(database)/documents/households/$(householdId)/access/$(request.auth.uid)).data.role == 'owner';
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity Validation Blueprints (exact keys; no existing() / diff() inside)
+    // -------------------------------------------------------------------------
+    function isValidUserProfile(data, uid) {
+      return data.keys().hasAll(['uid', 'email', 'display_name', 'default_household_id', 'created_at', 'updated_at'])
+        && data.keys().hasOnly(['uid', 'email', 'display_name', 'default_household_id', 'created_at', 'updated_at'])
+        && isValidId(data.uid) && data.uid == uid
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.display_name is string && data.display_name.size() >= 1 && data.display_name.size() <= 80
+        && (data.default_household_id == null || isValidId(data.default_household_id))
+        && data.created_at is timestamp
+        && data.updated_at is timestamp;
+    }
+
+    function isValidUserHouseholdLink(data, householdId) {
+      return data.keys().hasAll(['household_id', 'household_name', 'role', 'joined_at'])
+        && data.keys().hasOnly(['household_id', 'household_name', 'role', 'joined_at'])
+        && isValidId(data.household_id) && data.household_id == householdId
+        && data.household_name is string && data.household_name.size() >= 1 && data.household_name.size() <= 80
+        && data.role in ['owner', 'member']
+        && data.joined_at is timestamp;
+    }
+
+    function isValidHousehold(data) {
+      return data.keys().hasAll(['name', 'timezone', 'owner_uid', 'created_at', 'updated_at', 'deleted_at'])
+        && data.keys().hasOnly(['name', 'timezone', 'owner_uid', 'created_at', 'updated_at', 'deleted_at'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.timezone is string && data.timezone.size() >= 1 && data.timezone.size() <= 64
+        && isValidId(data.owner_uid)
+        && data.created_at is timestamp
+        && data.updated_at is timestamp
+        && (data.deleted_at == null || data.deleted_at is timestamp);
+    }
+
+    function isValidHouseholdAccess(data, householdId, uid) {
+      return data.keys().hasAll(['household_id', 'uid', 'member_id', 'role', 'active', 'invite_id', 'created_at', 'updated_at'])
+        && data.keys().hasOnly(['household_id', 'uid', 'member_id', 'role', 'active', 'invite_id', 'created_at', 'updated_at'])
+        && isValidId(data.household_id) && data.household_id == householdId
+        && isValidId(data.uid) && data.uid == uid
+        && isValidId(data.member_id)
+        && data.role in ['owner', 'member']
+        && data.active is bool
+        && (data.invite_id == null || isValidId(data.invite_id))
+        && data.created_at is timestamp
+        && data.updated_at is timestamp;
+    }
+
+    function isValidHouseholdInvite(data, householdId) {
+      return data.keys().hasAll(['household_id', 'role', 'status', 'created_by_uid', 'accepted_by_uid', 'created_at', 'updated_at'])
+        && data.keys().hasOnly(['household_id', 'role', 'status', 'created_by_uid', 'accepted_by_uid', 'created_at', 'updated_at'])
+        && isValidId(data.household_id) && data.household_id == householdId
+        && data.role == 'member'
+        && data.status in ['open', 'accepted', 'revoked']
+        && isValidId(data.created_by_uid)
+        && (data.accepted_by_uid == null || isValidId(data.accepted_by_uid))
+        && data.created_at is timestamp
+        && data.updated_at is timestamp;
+    }
+
+    function isValidMember(data, householdId) {
+      return data.keys().hasAll(['household_id', 'name', 'role', 'user_id', 'updated_by', 'created_at', 'updated_at', 'deleted_at'])
+        && data.keys().hasOnly(['household_id', 'name', 'role', 'user_id', 'updated_by', 'created_at', 'updated_at', 'deleted_at'])
+        && isValidId(data.household_id) && data.household_id == householdId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 60
+        && data.role in ['owner', 'member']
+        && (data.user_id == null || isValidId(data.user_id))
+        && (data.updated_by == null || isValidId(data.updated_by))
+        && data.created_at is timestamp
+        && data.updated_at is timestamp
+        && (data.deleted_at == null || data.deleted_at is timestamp);
+    }
+
+    function isValidAccount(data, householdId) {
+      return data.keys().hasAll(['household_id', 'name', 'type', 'institution', 'opening_balance', 'sort_order', 'updated_by', 'created_at', 'updated_at', 'deleted_at'])
+        && data.keys().hasOnly(['household_id', 'name', 'type', 'institution', 'opening_balance', 'sort_order', 'updated_by', 'created_at', 'updated_at', 'deleted_at'])
+        && isValidId(data.household_id) && data.household_id == householdId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 60
+        && data.type in ['cash', 'bank', 'ewallet', 'other']
+        && (data.institution == null || (data.institution is string && data.institution.size() <= 60))
+        && data.opening_balance is int
+        && data.opening_balance >= -1000000000000 && data.opening_balance <= 1000000000000
+        && data.sort_order is int && data.sort_order >= 0 && data.sort_order <= 100000
+        && (data.updated_by == null || isValidId(data.updated_by))
+        && data.created_at is timestamp
+        && data.updated_at is timestamp
+        && (data.deleted_at == null || data.deleted_at is timestamp);
+    }
+
+    function isValidCategory(data, householdId) {
+      return data.keys().hasAll(['household_id', 'name', 'type', 'icon', 'color_token', 'sort_order', 'updated_by', 'created_at', 'updated_at', 'deleted_at'])
+        && data.keys().hasOnly(['household_id', 'name', 'type', 'icon', 'color_token', 'sort_order', 'updated_by', 'created_at', 'updated_at', 'deleted_at'])
+        && isValidId(data.household_id) && data.household_id == householdId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 60
+        && data.type in ['income', 'expense']
+        && (data.icon == null || (data.icon is string && data.icon.size() <= 40))
+        && (data.color_token == null || data.color_token in ['income', 'expense', 'warning', 'neutral', 'primary'])
+        && data.sort_order is int && data.sort_order >= 0 && data.sort_order <= 100000
+        && (data.updated_by == null || isValidId(data.updated_by))
+        && data.created_at is timestamp
+        && data.updated_at is timestamp
+        && (data.deleted_at == null || data.deleted_at is timestamp);
+    }
+
+    function isValidTransaction(data, householdId) {
+      return data.keys().hasAll(['household_id', 'type', 'account_id', 'counter_account_id', 'category_id', 'amount', 'occurred_on', 'note', 'created_by', 'updated_by', 'created_at', 'updated_at', 'deleted_at'])
+        && data.keys().hasOnly(['household_id', 'type', 'account_id', 'counter_account_id', 'category_id', 'amount', 'occurred_on', 'note', 'created_by', 'updated_by', 'created_at', 'updated_at', 'deleted_at'])
+        && isValidId(data.household_id) && data.household_id == householdId
+        && data.type in ['income', 'expense', 'transfer']
+        && isValidId(data.account_id)
+        && data.amount is int && data.amount > 0 && data.amount <= 1000000000000
+        && data.occurred_on is string && data.occurred_on.size() == 10 && data.occurred_on.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && (data.note == null || (data.note is string && data.note.size() <= 500))
+        && isValidId(data.created_by)
+        && (data.updated_by == null || isValidId(data.updated_by))
+        && data.created_at is timestamp
+        && data.updated_at is timestamp
+        && (data.deleted_at == null || data.deleted_at is timestamp)
+        && (
+          (data.type == 'transfer'
+            && data.counter_account_id is string && isValidId(data.counter_account_id)
+            && data.counter_account_id != data.account_id
+            && data.category_id == null)
+          ||
+          (data.type in ['income', 'expense']
+            && data.counter_account_id == null
+            && data.category_id is string && isValidId(data.category_id))
+        );
+    }
+
+    // -------------------------------------------------------------------------
+    // /users/{uid} — PII Isolated to Owning User
+    // -------------------------------------------------------------------------
+    match /users/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && isOwnerUid(uid);
+      allow list: if isSignedIn() && resource.data.uid == request.auth.uid;
+
+      allow create: if isVerified() && isValidId(uid) && isOwnerUid(uid)
+        && isValidUserProfile(incoming(), uid)
+        && incoming().created_at == request.time
+        && incoming().updated_at == request.time;
+
+      allow update: if isVerified() && isValidId(uid) && isOwnerUid(uid)
+        && isValidUserProfile(incoming(), uid)
+        && incoming().uid == existing().uid
+        && incoming().created_at == existing().created_at
+        && incoming().updated_at == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['display_name', 'email', 'default_household_id', 'updated_at']);
+
+      allow delete: if false;
+
+      match /households/{householdId} {
+        allow get: if isSignedIn() && isValidId(uid) && isValidId(householdId) && isOwnerUid(uid);
+        allow list: if isSignedIn() && isValidId(uid) && isOwnerUid(uid);
+
+        allow create: if isVerified() && isValidId(uid) && isValidId(householdId) && isOwnerUid(uid)
+          && isValidUserHouseholdLink(incoming(), householdId)
+          && incoming().joined_at == request.time
+          && existsAfter(/databases/$(database)/documents/households/$(householdId)/access/$(uid));
+
+        allow update: if isVerified() && isValidId(uid) && isValidId(householdId) && isOwnerUid(uid)
+          && isValidUserHouseholdLink(incoming(), householdId)
+          && incoming().household_id == existing().household_id
+          && incoming().joined_at == existing().joined_at
+          && incoming().diff(existing()).affectedKeys().hasOnly(['household_name', 'role']);
+
+        allow delete: if isVerified() && isValidId(uid) && isValidId(householdId) && isOwnerUid(uid);
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // /households/{householdId} — Family Household Root
+    // -------------------------------------------------------------------------
+    match /households/{householdId} {
+      allow get: if isSignedIn() && isValidId(householdId) && isHouseholdMember(householdId);
+      allow list: if isSignedIn() && resource.data.owner_uid == request.auth.uid;
+
+      allow create: if isVerified() && isValidId(householdId)
+        && isValidHousehold(incoming())
+        && incoming().owner_uid == request.auth.uid
+        && incoming().created_at == request.time
+        && incoming().updated_at == request.time
+        && incoming().deleted_at == null;
+
+      allow update: if isVerified() && isValidId(householdId)
+        && isValidHousehold(incoming())
+        && isHouseholdMember(householdId)
+        && incoming().owner_uid == existing().owner_uid
+        && incoming().created_at == existing().created_at
+        && incoming().updated_at == request.time
+        && (
+          // Action: Edit household details
+          (existing().deleted_at == null
+            && incoming().deleted_at == null
+            && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'timezone', 'updated_at']))
+          ||
+          // Action: Soft delete household (owner only)
+          (isHouseholdOwner(householdId)
+            && existing().deleted_at == null
+            && incoming().deleted_at == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly(['deleted_at', 'updated_at']))
+        );
+
+      allow delete: if false;
+
+      // -----------------------------------------------------------------------
+      // /households/{householdId}/access/{uid}
+      // -----------------------------------------------------------------------
+      match /access/{uid} {
+        allow get: if isSignedIn() && isValidId(householdId) && isValidId(uid)
+          && (isOwnerUid(uid) || isHouseholdMember(householdId));
+        allow list: if isSignedIn() && isHouseholdMember(householdId)
+          && resource.data.household_id == householdId;
+
+        allow create: if isVerified() && isValidId(householdId) && isValidId(uid)
+          && isValidHouseholdAccess(incoming(), householdId, uid)
+          && incoming().created_at == request.time
+          && incoming().updated_at == request.time
+          && incoming().active == true
+          && (
+            // Branch 1: Household creator establishing owner access atomically
+            (isOwnerUid(uid)
+              && incoming().role == 'owner'
+              && incoming().invite_id == null
+              && getAfter(/databases/$(database)/documents/households/$(householdId)).data.owner_uid == uid)
+            ||
+            // Branch 2: Owner adding access directly
+            (isHouseholdOwner(householdId) && incoming().invite_id == null)
+            ||
+            // Branch 3: Invited partner joining as 'member' atomically with open invite acceptance
+            (isOwnerUid(uid)
+              && incoming().role == 'member'
+              && incoming().invite_id != null
+              && exists(/databases/$(database)/documents/households/$(householdId)/invites/$(incoming().invite_id))
+              && get(/databases/$(database)/documents/households/$(householdId)/invites/$(incoming().invite_id)).data.status == 'open'
+              && getAfter(/databases/$(database)/documents/households/$(householdId)/invites/$(incoming().invite_id)).data.status == 'accepted'
+              && getAfter(/databases/$(database)/documents/households/$(householdId)/invites/$(incoming().invite_id)).data.accepted_by_uid == uid)
+          );
+
+        allow update: if isVerified() && isValidId(householdId) && isValidId(uid)
+          && isValidHouseholdAccess(incoming(), householdId, uid)
+          && isHouseholdOwner(householdId)
+          && incoming().household_id == existing().household_id
+          && incoming().uid == existing().uid
+          && incoming().invite_id == existing().invite_id
+          && incoming().created_at == existing().created_at
+          && incoming().updated_at == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'active', 'updated_at']);
+
+        allow delete: if false;
+      }
+
+      // -----------------------------------------------------------------------
+      // /households/{householdId}/invites/{inviteId}
+      // -----------------------------------------------------------------------
+      match /invites/{inviteId} {
+        allow get: if isSignedIn() && isValidId(householdId) && isValidId(inviteId);
+        allow list: if isSignedIn() && isHouseholdOwner(householdId)
+          && resource.data.household_id == householdId;
+
+        allow create: if isVerified() && isValidId(householdId) && isValidId(inviteId)
+          && isValidHouseholdInvite(incoming(), householdId)
+          && isHouseholdOwner(householdId)
+          && incoming().created_by_uid == request.auth.uid
+          && incoming().status == 'open'
+          && incoming().accepted_by_uid == null
+          && incoming().created_at == request.time
+          && incoming().updated_at == request.time;
+
+        allow update: if isVerified() && isValidId(householdId) && isValidId(inviteId)
+          && isValidHouseholdInvite(incoming(), householdId)
+          && incoming().household_id == existing().household_id
+          && incoming().created_by_uid == existing().created_by_uid
+          && incoming().created_at == existing().created_at
+          && incoming().updated_at == request.time
+          && existing().status == 'open'
+          && (
+            // Action: Partner accepts invite atomically with access doc creation
+            (incoming().status == 'accepted'
+              && incoming().accepted_by_uid == request.auth.uid
+              && existsAfter(/databases/$(database)/documents/households/$(householdId)/access/$(request.auth.uid))
+              && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'accepted_by_uid', 'updated_at']))
+            ||
+            // Action: Owner revokes invite
+            (isHouseholdOwner(householdId)
+              && incoming().status == 'revoked'
+              && incoming().accepted_by_uid == null
+              && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updated_at']))
+          );
+
+        allow delete: if false;
+      }
+
+      // -----------------------------------------------------------------------
+      // /households/{householdId}/members/{memberId}
+      // -----------------------------------------------------------------------
+      match /members/{memberId} {
+        allow get: if isSignedIn() && isValidId(householdId) && isValidId(memberId)
+          && isHouseholdMember(householdId);
+        allow list: if isSignedIn() && isHouseholdMember(householdId)
+          && resource.data.household_id == householdId;
+
+        allow create: if isVerified() && isValidId(householdId) && isValidId(memberId)
+          && isValidMember(incoming(), householdId)
+          && incoming().created_at == request.time
+          && incoming().updated_at == request.time
+          && incoming().deleted_at == null
+          && (
+            isHouseholdMember(householdId)
+            ||
+            // Atomic creation during household creation by owner
+            (incoming().user_id == request.auth.uid
+              && incoming().role == 'owner'
+              && getAfter(/databases/$(database)/documents/households/$(householdId)).data.owner_uid == request.auth.uid)
+            ||
+            // Atomic creation when partner accepts invite (access validated by invite gate)
+            (incoming().user_id == request.auth.uid
+              && incoming().role == 'member'
+              && getAfter(/databases/$(database)/documents/households/$(householdId)/access/$(request.auth.uid)).data.member_id == memberId)
+          );
+
+        allow update: if isVerified() && isValidId(householdId) && isValidId(memberId)
+          && isValidMember(incoming(), householdId)
+          && isHouseholdMember(householdId)
+          && incoming().household_id == existing().household_id
+          && incoming().created_at == existing().created_at
+          && incoming().updated_at == request.time
+          && (
+            // Action: Edit member name/role/user_id
+            (existing().deleted_at == null
+              && incoming().deleted_at == null
+              && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'role', 'user_id', 'updated_by', 'updated_at']))
+            ||
+            // Action: Soft delete member
+            (existing().deleted_at == null
+              && incoming().deleted_at == request.time
+              && incoming().diff(existing()).affectedKeys().hasOnly(['deleted_at', 'updated_by', 'updated_at']))
+          );
+
+        allow delete: if false;
+      }
+
+      // -----------------------------------------------------------------------
+      // /households/{householdId}/accounts/{accountId}
+      // -----------------------------------------------------------------------
+      match /accounts/{accountId} {
+        allow get: if isSignedIn() && isValidId(householdId) && isValidId(accountId)
+          && isHouseholdMember(householdId);
+        allow list: if isSignedIn() && isHouseholdMember(householdId)
+          && resource.data.household_id == householdId;
+
+        allow create: if isVerified() && isValidId(householdId) && isValidId(accountId)
+          && isValidAccount(incoming(), householdId)
+          && incoming().created_at == request.time
+          && incoming().updated_at == request.time
+          && incoming().deleted_at == null
+          && isHouseholdMember(householdId);
+
+        allow update: if isVerified() && isValidId(householdId) && isValidId(accountId)
+          && isValidAccount(incoming(), householdId)
+          && isHouseholdMember(householdId)
+          && incoming().household_id == existing().household_id
+          && incoming().created_at == existing().created_at
+          && incoming().updated_at == request.time
+          && (
+            // Action: Edit account fields
+            (existing().deleted_at == null
+              && incoming().deleted_at == null
+              && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'type', 'institution', 'opening_balance', 'sort_order', 'updated_by', 'updated_at']))
+            ||
+            // Action: Soft delete / archive account
+            (existing().deleted_at == null
+              && incoming().deleted_at == request.time
+              && incoming().diff(existing()).affectedKeys().hasOnly(['deleted_at', 'updated_by', 'updated_at']))
+          );
+
+        allow delete: if false;
+      }
+
+      // -----------------------------------------------------------------------
+      // /households/{householdId}/categories/{categoryId}
+      // -----------------------------------------------------------------------
+      match /categories/{categoryId} {
+        allow get: if isSignedIn() && isValidId(householdId) && isValidId(categoryId)
+          && isHouseholdMember(householdId);
+        allow list: if isSignedIn() && isHouseholdMember(householdId)
+          && resource.data.household_id == householdId;
+
+        allow create: if isVerified() && isValidId(householdId) && isValidId(categoryId)
+          && isValidCategory(incoming(), householdId)
+          && incoming().created_at == request.time
+          && incoming().updated_at == request.time
+          && incoming().deleted_at == null
+          && (
+            isHouseholdMember(householdId)
+            ||
+            // Atomic default category seeding during household creation
+            getAfter(/databases/$(database)/documents/households/$(householdId)).data.owner_uid == request.auth.uid
+          );
+
+        allow update: if isVerified() && isValidId(householdId) && isValidId(categoryId)
+          && isValidCategory(incoming(), householdId)
+          && isHouseholdMember(householdId)
+          && incoming().household_id == existing().household_id
+          && incoming().created_at == existing().created_at
+          && incoming().updated_at == request.time
+          && (
+            // Action: Edit category fields
+            (existing().deleted_at == null
+              && incoming().deleted_at == null
+              && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'type', 'icon', 'color_token', 'sort_order', 'updated_by', 'updated_at']))
+            ||
+            // Action: Soft delete category
+            (existing().deleted_at == null
+              && incoming().deleted_at == request.time
+              && incoming().diff(existing()).affectedKeys().hasOnly(['deleted_at', 'updated_by', 'updated_at']))
+          );
+
+        allow delete: if false;
+      }
+
+      // -----------------------------------------------------------------------
+      // /households/{householdId}/transactions/{transactionId}
+      // -----------------------------------------------------------------------
+      match /transactions/{transactionId} {
+        allow get: if isSignedIn() && isValidId(householdId) && isValidId(transactionId)
+          && isHouseholdMember(householdId);
+        allow list: if isSignedIn() && isHouseholdMember(householdId)
+          && resource.data.household_id == householdId;
+
+        allow create: if isVerified() && isValidId(householdId) && isValidId(transactionId)
+          && isValidTransaction(incoming(), householdId)
+          && incoming().created_at == request.time
+          && incoming().updated_at == request.time
+          && incoming().deleted_at == null
+          && isHouseholdMember(householdId)
+          && exists(/databases/$(database)/documents/households/$(householdId)/accounts/$(incoming().account_id))
+          && get(/databases/$(database)/documents/households/$(householdId)/accounts/$(incoming().account_id)).data.deleted_at == null
+          && (
+            (incoming().type == 'transfer'
+              && exists(/databases/$(database)/documents/households/$(householdId)/accounts/$(incoming().counter_account_id))
+              && get(/databases/$(database)/documents/households/$(householdId)/accounts/$(incoming().counter_account_id)).data.deleted_at == null)
+            ||
+            (incoming().type in ['income', 'expense']
+              && exists(/databases/$(database)/documents/households/$(householdId)/categories/$(incoming().category_id))
+              && get(/databases/$(database)/documents/households/$(householdId)/categories/$(incoming().category_id)).data.deleted_at == null
+              && get(/databases/$(database)/documents/households/$(householdId)/categories/$(incoming().category_id)).data.type == incoming().type)
+          );
+
+        allow update: if isVerified() && isValidId(householdId) && isValidId(transactionId)
+          && isValidTransaction(incoming(), householdId)
+          && isHouseholdMember(householdId)
+          && incoming().household_id == existing().household_id
+          && incoming().created_by == existing().created_by
+          && incoming().created_at == existing().created_at
+          && incoming().updated_at == request.time
+          && (
+            // Action: Edit transaction fields
+            (existing().deleted_at == null
+              && incoming().deleted_at == null
+              && exists(/databases/$(database)/documents/households/$(householdId)/accounts/$(incoming().account_id))
+              && (
+                (incoming().type == 'transfer'
+                  && exists(/databases/$(database)/documents/households/$(householdId)/accounts/$(incoming().counter_account_id)))
+                ||
+                (incoming().type in ['income', 'expense']
+                  && exists(/databases/$(database)/documents/households/$(householdId)/categories/$(incoming().category_id))
+                  && get(/databases/$(database)/documents/households/$(householdId)/categories/$(incoming().category_id)).data.type == incoming().type)
+              )
+              && incoming().diff(existing()).affectedKeys().hasOnly(['type', 'account_id', 'counter_account_id', 'category_id', 'amount', 'occurred_on', 'note', 'updated_by', 'updated_at']))
+            ||
+            // Action: Soft delete transaction
+            (existing().deleted_at == null
+              && incoming().deleted_at == request.time
+              && incoming().diff(existing()).affectedKeys().hasOnly(['deleted_at', 'updated_by', 'updated_at']))
+          );
+
+        allow delete: if false;
+      }
+    }
+  }
+}

@@ -1,0 +1,446 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user profile and PII isolated per Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "display_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "default_household_id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "display_name", "created_at", "updated_at"]
+    },
+    "UserHouseholdLink": {
+      "title": "UserHouseholdLink",
+      "description": "Index of households a user belongs to, stored under /users/{uid}/households.",
+      "type": "object",
+      "properties": {
+        "household_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "household_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "role": {
+          "type": "string",
+          "enum": ["owner", "member"]
+        },
+        "joined_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["household_id", "household_name", "role", "joined_at"]
+    },
+    "Household": {
+      "title": "Household",
+      "description": "Root entity representing one family/couple household.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "timezone": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "owner_uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "deleted_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["name", "timezone", "owner_uid", "created_at", "updated_at"]
+    },
+    "HouseholdAccess": {
+      "title": "HouseholdAccess",
+      "description": "Authorization record keyed by Firebase Auth UID for O(1) household RBAC.",
+      "type": "object",
+      "properties": {
+        "household_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "member_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["owner", "member"]
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "invite_id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["household_id", "uid", "member_id", "role", "active", "created_at", "updated_at"]
+    },
+    "HouseholdInvite": {
+      "title": "HouseholdInvite",
+      "description": "Single-use invite document allowing a partner to join a household.",
+      "type": "object",
+      "properties": {
+        "household_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["member"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "accepted", "revoked"]
+        },
+        "created_by_uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "accepted_by_uid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["household_id", "role", "status", "created_by_uid", "created_at", "updated_at"]
+    },
+    "Member": {
+      "title": "Member",
+      "description": "Family member in a household (user_id is nullable for members without an account).",
+      "type": "object",
+      "properties": {
+        "household_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "role": {
+          "type": "string",
+          "enum": ["owner", "member"]
+        },
+        "user_id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "updated_by": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "deleted_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["household_id", "name", "role", "created_at", "updated_at"]
+    },
+    "Account": {
+      "title": "Account",
+      "description": "Shared household wallet, bank account, or e-wallet with integer Rupiah opening_balance.",
+      "type": "object",
+      "properties": {
+        "household_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "type": {
+          "type": "string",
+          "enum": ["cash", "bank", "ewallet", "other"]
+        },
+        "institution": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "opening_balance": {
+          "type": "integer",
+          "description": "Opening balance in full Rupiah integer (may be negative, e.g. credit card)."
+        },
+        "sort_order": {
+          "type": "integer"
+        },
+        "updated_by": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "deleted_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["household_id", "name", "type", "opening_balance", "sort_order", "created_at", "updated_at"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Income or expense category belonging to a household.",
+      "type": "object",
+      "properties": {
+        "household_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "type": {
+          "type": "string",
+          "enum": ["income", "expense"]
+        },
+        "icon": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "color_token": {
+          "type": "string",
+          "enum": ["income", "expense", "warning", "neutral", "primary"]
+        },
+        "sort_order": {
+          "type": "integer"
+        },
+        "updated_by": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "deleted_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["household_id", "name", "type", "sort_order", "created_at", "updated_at"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Single financial event (income, expense, or transfer) in integer Rupiah (> 0).",
+      "type": "object",
+      "properties": {
+        "household_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["income", "expense", "transfer"]
+        },
+        "account_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "counter_account_id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "category_id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "amount": {
+          "type": "integer",
+          "description": "Full Rupiah integer, strictly > 0."
+        },
+        "occurred_on": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "minLength": 10,
+          "maxLength": 10
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "created_by": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updated_by": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "deleted_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "household_id",
+        "type",
+        "account_id",
+        "amount",
+        "occurred_on",
+        "created_by",
+        "created_at",
+        "updated_at"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile containing PII, readable/writable only by the owning UID."
+    },
+    "/users/{uid}/households/{householdId}": {
+      "schema": { "$ref": "#/entities/UserHouseholdLink" },
+      "description": "User's joined households index for listing memberships without cross-household queries."
+    },
+    "/households/{householdId}": {
+      "schema": { "$ref": "#/entities/Household" },
+      "description": "Household root documents."
+    },
+    "/households/{householdId}/access/{uid}": {
+      "schema": { "$ref": "#/entities/HouseholdAccess" },
+      "description": "UID-keyed household membership and role gate."
+    },
+    "/households/{householdId}/invites/{inviteId}": {
+      "schema": { "$ref": "#/entities/HouseholdInvite" },
+      "description": "Partner invite tokens scoped to a household."
+    },
+    "/households/{householdId}/members/{memberId}": {
+      "schema": { "$ref": "#/entities/Member" },
+      "description": "Family members within a household."
+    },
+    "/households/{householdId}/accounts/{accountId}": {
+      "schema": { "$ref": "#/entities/Account" },
+      "description": "Shared wallets, bank accounts, and e-wallets within a household."
+    },
+    "/households/{householdId}/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Income and expense categories scoped to a household."
+    },
+    "/households/{householdId}/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/Transaction" },
+      "description": "Income, expense, and transfer records scoped to a household."
+    }
+  }
+}
