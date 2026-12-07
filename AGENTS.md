@@ -35,14 +35,8 @@ src/
   layouts/          # layout halaman (main.astro)
   components/
     ui/             # komponen shadcn — jangan diedit manual tanpa alasan
-    dashboard.tsx   # halaman acuan dashboard (React island, data dummy)
-  data/
-    dummy.ts        # data contoh bertipe sesuai docs/DATA-MODEL.md
   lib/
     utils.ts        # cn()
-    money.ts        # formatRupiah
-    saldo.ts        # hitungSaldo
-    summary.ts      # ringkasan bulanan
   styles/
     global.css      # token tema (@theme inline, :root, .dark)
 docs/
