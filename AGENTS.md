@@ -27,6 +27,25 @@ yang dipakai bersama pasangan.
 Sebelum menutup tugas: `npm run typecheck`, `npm run test`, dan `npm run build`
 harus lolos.
 
+## Perintah "zip"
+
+Saat pengguna bilang **"zip"**, buat ulang `/sdcard/Download/kas-keluarga.zip`
+(timpa file lama) berisi file yang di-track git saja — otomatis tanpa
+`node_modules`, `dist`, `.astro`, dan `.git`:
+
+```bash
+git ls-files -z | python3 -c "
+import sys, zipfile, os
+files=[f for f in sys.stdin.buffer.read().split(b'\0') if f]
+out='/sdcard/Download/kas-keluarga.zip'
+if os.path.exists(out): os.remove(out)
+with zipfile.ZipFile(out,'w',zipfile.ZIP_DEFLATED) as z:
+    for f in files:
+        p=f.decode()
+        z.write(p, 'kas-keluarga/'+p)
+"
+```
+
 ## Struktur
 
 ```
