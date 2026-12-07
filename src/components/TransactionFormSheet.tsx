@@ -283,7 +283,7 @@ function TransactionFormBody({
       {errorMsg ? (
         <div
           role="alert"
-          className="rounded-lg bg-expense-soft px-3 py-2.5 text-sm text-expense"
+          className="rounded-lg border border-destructive/30 bg-background px-3 py-2.5 text-sm text-destructive"
         >
           {errorMsg}
         </div>
@@ -421,8 +421,8 @@ function TransactionFormBody({
 
         {editingTransaction ? (
           confirmDelete ? (
-            <div className="mt-1 flex flex-col gap-2 rounded-lg border border-destructive/30 bg-expense-soft p-3">
-              <p className="text-xs font-medium text-expense">
+            <div className="mt-1 flex flex-col gap-2 rounded-lg border border-destructive/30 bg-background p-3">
+              <p className="text-xs font-medium text-destructive">
                 Hapus transaksi ini dari ringkasan dan saldo?
               </p>
               <div className="flex gap-2">
@@ -431,7 +431,7 @@ function TransactionFormBody({
                   variant="outline"
                   disabled={submitting}
                   onClick={() => setConfirmDelete(false)}
-                  className="min-h-10 flex-1"
+                  className="min-h-11 flex-1"
                 >
                   Batal
                 </Button>
@@ -440,7 +440,7 @@ function TransactionFormBody({
                   variant="destructive"
                   disabled={submitting}
                   onClick={() => void handleDelete()}
-                  className="min-h-10 flex-1"
+                  className="min-h-11 flex-1"
                 >
                   Ya, Hapus
                 </Button>
@@ -452,7 +452,7 @@ function TransactionFormBody({
               variant="outline"
               disabled={submitting}
               onClick={() => setConfirmDelete(true)}
-              className="min-h-11 w-full gap-2 text-expense hover:text-expense"
+              className="min-h-11 w-full gap-2 text-destructive hover:text-destructive"
             >
               <Trash2 className="size-4" aria-hidden="true" />
               <span>Hapus Transaksi</span>

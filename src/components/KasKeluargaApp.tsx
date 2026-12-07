@@ -200,7 +200,7 @@ function AppContent() {
           <div className="mx-auto flex min-h-svh max-w-md flex-col justify-center gap-4 px-4">
             <div
               role="alert"
-              className="rounded-lg bg-expense-soft p-4 text-sm text-expense"
+              className="rounded-lg border border-destructive/30 bg-background p-4 text-sm text-destructive"
             >
               {dataError}
             </div>
@@ -347,7 +347,7 @@ function AppContent() {
               aria-current={activeTab === "beranda" ? "page" : undefined}
               className={
                 activeTab === "beranda"
-                  ? "flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-lg text-xs font-medium text-primary"
+                  ? "flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-lg text-xs font-semibold text-primary"
                   : "flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground"
               }
             >
@@ -360,7 +360,7 @@ function AppContent() {
               aria-current={activeTab === "akun" ? "page" : undefined}
               className={
                 activeTab === "akun"
-                  ? "flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-lg text-xs font-medium text-primary"
+                  ? "flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-lg text-xs font-semibold text-primary"
                   : "flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground"
               }
             >
@@ -373,7 +373,7 @@ function AppContent() {
               aria-current={activeTab === "pengaturan" ? "page" : undefined}
               className={
                 activeTab === "pengaturan"
-                  ? "flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-lg text-xs font-medium text-primary"
+                  ? "flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-lg text-xs font-semibold text-primary"
                   : "flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground"
               }
             >

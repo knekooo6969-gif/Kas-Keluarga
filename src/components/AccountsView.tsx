@@ -301,7 +301,7 @@ export function AccountsView({
             {errorMsg ? (
               <div
                 role="alert"
-                className="rounded-lg bg-expense-soft px-3 py-2.5 text-sm text-expense"
+                className="rounded-lg border border-destructive/30 bg-background px-3 py-2.5 text-sm text-destructive"
               >
                 {errorMsg}
               </div>
@@ -383,8 +383,8 @@ export function AccountsView({
                     Akun terakhir tidak bisa diarsipkan.
                   </p>
                 ) : confirmArchive ? (
-                  <div className="flex flex-col gap-2 rounded-lg border border-destructive/30 bg-expense-soft p-3">
-                    <p className="text-xs font-medium text-expense">
+                  <div className="flex flex-col gap-2 rounded-lg border border-destructive/30 bg-background p-3">
+                    <p className="text-xs font-medium text-destructive">
                       Arsipkan akun ini? Riwayat transaksi lama tetap tersimpan.
                     </p>
                     <div className="flex gap-2">
@@ -393,7 +393,7 @@ export function AccountsView({
                         variant="outline"
                         disabled={submitting}
                         onClick={() => setConfirmArchive(false)}
-                        className="min-h-10 flex-1"
+                        className="min-h-11 flex-1"
                       >
                         Batal
                       </Button>
@@ -402,7 +402,7 @@ export function AccountsView({
                         variant="destructive"
                         disabled={submitting}
                         onClick={() => void handleArchive()}
-                        className="min-h-10 flex-1"
+                        className="min-h-11 flex-1"
                       >
                         Ya, Arsipkan
                       </Button>
@@ -414,7 +414,7 @@ export function AccountsView({
                     variant="outline"
                     disabled={submitting}
                     onClick={() => setConfirmArchive(true)}
-                    className="min-h-11 w-full gap-2 text-expense hover:text-expense"
+                    className="min-h-11 w-full gap-2 text-destructive hover:text-destructive"
                   >
                     <Archive className="size-4" aria-hidden="true" />
                     <span>Arsipkan Akun</span>

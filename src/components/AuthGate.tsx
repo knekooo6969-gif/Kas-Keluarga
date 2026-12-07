@@ -29,10 +29,14 @@ export function AuthGate({
     try {
       await signInWithPopup(auth, googleAuthProvider)
     } catch (error) {
+      const code = (error as { code?: string }).code ?? ""
+      const raw = error instanceof Error ? error.message : String(error)
+      console.error("Google sign-in failed:", code, raw, error)
       const msg =
-        error instanceof Error && error.message.includes("popup-closed-by-user")
+        code === "auth/popup-closed-by-user" ||
+        code === "auth/cancelled-popup-request"
           ? "Jendela masuk Google ditutup sebelum selesai. Silakan coba lagi."
-          : "Gagal masuk dengan Google. Periksa izin pop-up browser Anda lalu coba lagi."
+          : `Gagal masuk dengan Google (${code || "tanpa kode"}). ${raw}`
       setErrorMsg(msg)
     } finally {
       setSigningIn(false)
@@ -69,7 +73,7 @@ export function AuthGate({
             {errorMsg ? (
               <div
                 role="alert"
-                className="rounded-lg bg-expense-soft px-3 py-2.5 text-sm text-expense"
+                className="rounded-lg border border-destructive/30 bg-background px-3 py-2.5 text-sm text-destructive"
               >
                 {errorMsg}
               </div>

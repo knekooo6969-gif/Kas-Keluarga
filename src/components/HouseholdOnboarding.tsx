@@ -211,7 +211,7 @@ export function HouseholdOnboarding({
               {errorMsg ? (
                 <div
                   role="alert"
-                  className="rounded-lg bg-expense-soft px-3 py-2.5 text-sm text-expense"
+                  className="rounded-lg border border-destructive/30 bg-background px-3 py-2.5 text-sm text-destructive"
                 >
                   {errorMsg}
                 </div>
